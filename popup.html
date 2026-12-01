@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>eBay Offer Sender &amp; Scraper</title>
+<style>
+  :root{--navy:#12294b;--orange:#f0692a;--line:#dfe3ea;--muted:#66717f;--green:#1c7a3e;}
+  *{box-sizing:border-box}
+  body{width:380px;margin:0;padding:14px;font:13px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#12294b;background:#fff}
+  h1{font-size:15px;margin:0 0 2px}
+  .sub{color:#66717f;font-size:11.5px;margin:0 0 12px}
+  .card{border:1px solid var(--line);background:#f8f9fb;border-radius:8px;padding:10px;margin-bottom:10px}
+  .card-title{font-weight:700;font-size:12px;margin:0 0 6px;color:var(--navy);display:flex;align-items:center;justify-content:space-between}
+  label{display:block;font-weight:600;font-size:11.5px;margin-bottom:5px}
+  input[type=file]{width:100%;font-size:12px}
+  input[type=email],input[type=password]{width:100%;padding:7px;border:1px solid var(--line);border-radius:5px;margin-bottom:8px}
+  .downloads{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .downloads button{font-size:11px;padding:6px}
+  .row{display:flex;gap:8px;align-items:center;margin-top:6px}
+  .row label{margin:0;font-weight:400;font-size:12px}
+  input[type=number]{width:68px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;font-size:12px}
+  button{font:inherit;font-weight:600;border-radius:6px;padding:8px 12px;border:1px solid transparent;cursor:pointer}
+  .primary{background:var(--orange);color:#fff}
+  .primary:disabled{background:#c8ccd4;cursor:default}
+  .secondary{background:var(--navy);color:#fff;width:100%;margin-top:8px}
+  .secondary:disabled{background:#c8ccd4;cursor:default}
+  .ghost{background:#fff;border-color:var(--line);color:var(--navy)}
+  .bar{height:6px;background:#e7eaf0;border-radius:99px;overflow:hidden;margin:8px 0 6px}
+  .bar>i{display:block;height:100%;background:var(--orange);width:0}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  td{padding:3px 4px;border-bottom:1px solid #eef0f4;vertical-align:top}
+  .st{font-weight:700;white-space:nowrap}
+  .SENT{color:#1c7a3e}.NOT{color:#b4451d}.ERROR{color:#b21f1f}.DRY{color:#2b5fa8}
+  #log{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px;display:none}
+  .warn{background:#fff6ed;border-color:#f3c9a8;color:#8a4413}
+  .muted{color:#66717f;font-size:11px}
+</style>
+</head>
+<body>
+  <h1>eBay Offer Sender &amp; Scraper</h1>
+  <p class="sub">VirVentures &middot; v<span id="ver">-</span> &middot; Scrape, calculate prices &amp; send offers</p>
+
+  <!-- STEP 1: SCRAPE -->
+  <div class="card">
+    <div class="card-title">1. Scrape Eligible SKUs from eBay</div>
+    <div class="row">
+      <input type="checkbox" id="scrapeAll" checked>
+      <label for="scrapeAll">Scrape all pages (walks next pages)</label>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="scrapeOnlyEligible" checked>
+      <label for="scrapeOnlyEligible">Only rows with "Send offers" button</label>
+    </div>
+    <button class="secondary" id="btnScrape">Scrape &amp; Download CSV</button>
+    <p class="muted" id="scrapeStatus" style="margin:7px 0 0">Filter by <b>Send offers - eligible</b> in Seller Hub first.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">2. Calculate Prices with Metabase</div>
+    <p class="muted" id="pricingSource">Uses your last scraped listings, or import a scraped CSV below.</p>
+    <label for="pricingFile">Optional: import scraped listings CSV</label>
+    <input type="file" id="pricingFile" accept=".csv">
+    <button class="ghost" id="useScraped" type="button">Use last scrape</button>
+    <label for="mbUser">Metabase username</label>
+    <input type="email" id="mbUser" value="anangsha.h@virventures.com" autocomplete="username">
+    <label for="mbPassword">Metabase password</label>
+    <input type="password" id="mbPassword" autocomplete="off">
+    <p class="muted">Password is used for this lookup only and is not saved. MAP greater than 0 stays unchanged. Only confirmed MAP = 0 is repriced.</p>
+    <button class="secondary" id="calculate">Fetch Current TBP / MAP &amp; Calculate</button>
+    <p class="muted" id="pricingStatus" role="status">16% commission. Double profit. Final prices rounded to cents.</p>
+    <div class="downloads">
+      <button class="ghost" id="comparisonDownload" disabled>All old + new data</button>
+      <button class="ghost" id="templateDownload" disabled>eBay price template</button>
+      <button class="ghost" id="offersDownload" disabled>Offers CSV for later</button>
+    </div>
+    <p class="muted">MAP-held rows are marked HELD_MAP_RESTRICTION in the comparison CSV. CSV files cannot retain cell colors.</p>
+    <p class="muted">Upload the price template to eBay yourself. Once the new prices are live, load the offers CSV below.</p>
+  </div>
+
+  <!-- STEP 3: OFFERS CSV -->
+  <div class="card">
+    <div class="card-title">3. Load Offers CSV After Updating Prices</div>
+    <input type="file" id="file" accept=".csv">
+    <p class="muted" id="loaded" style="margin:7px 0 0">No file loaded.</p>
+  </div>
+
+  <!-- STEP 3: SEND OFFERS SETTINGS -->
+  <div class="card">
+    <div class="card-title">4. Send Offers</div>
+    <div class="row">
+      <input type="checkbox" id="dry" checked>
+      <label for="dry">Dry run (fill the dialog, never press Send)</label>
+    </div>
+    <div class="row">
+      <label for="delay">Pause between listings</label>
+      <input type="number" id="delay" value="2500" min="800" step="250"> <span class="muted">ms</span>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="primary" id="start" disabled>Start Offers</button>
+    <button class="ghost" id="stop">Stop</button>
+    <button class="ghost" id="dl">Download results</button>
+  </div>
+
+  <div class="bar"><i id="fill"></i></div>
+  <p class="muted" id="status">Idle.</p>
+  <div id="log"><table id="tbl"></table></div>
+
+  <script src="pricing.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
